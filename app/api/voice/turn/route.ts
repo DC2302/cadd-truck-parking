@@ -1,22 +1,21 @@
 import { NextRequest } from "next/server";
-import { buildVoicePrompt, FORWARD_NUMBERS } from "@/lib/voice-prompt";
+import { buildVoicePrompt } from "@/lib/voice-prompt";
 import { getVoiceSession, saveVoiceSession } from "@/lib/voice-store";
 import { spaceSummary } from "@/lib/spaces-store";
-import { xml, say, gatherTurn, PHRASES, VoiceLang } from "@/lib/voice-twiml";
+import { xml, say, gatherTurn, transferTwiml, PHRASES, VoiceLang } from "@/lib/voice-twiml";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-/** Ring all owner phones simultaneously; first to answer takes the call. */
-function transferTwiml(lang: VoiceLang, line: string): string {
-  return (
-    say(lang, line) +
-    `<Dial timeout="25">` +
-    FORWARD_NUMBERS.map((n) => `<Number>${n}</Number>`).join("") +
-    `</Dial>` +
-    say(lang, PHRASES[lang].noAnswer)
-  );
-}
+/**
+ * Callers who ask for a person get one, without waiting on the model to agree.
+ * Erring toward transferring is the whole point: a false positive just rings
+ * the office, which is the outcome we want anyway.
+ */
+const WANTS_HUMAN = {
+  en: /\b(a |real |live |actual )?(person|human|someone|somebody|anyone|anybody|representative|rep|operator|agent|manager|owner|office|staff)\b|\btalk to\b|\bspeak (to|with)\b/i,
+  es: /\b(persona|humano|alguien|representante|operador|encargad[oa]|gerente|due\u00f1[oa]|oficina)\b|\bhablar con\b/i,
+} as const;
 
 export async function POST(req: NextRequest) {
   const lang: VoiceLang =
@@ -26,11 +25,21 @@ export async function POST(req: NextRequest) {
 
   let callSid = "";
   let speech = "";
+  let digits = "";
   try {
     const form = await req.formData();
     callSid = String(form.get("CallSid") ?? "");
     speech = String(form.get("SpeechResult") ?? "").trim();
+    digits = String(form.get("Digits") ?? "").trim();
   } catch {}
+
+  // Keypad escape hatch: 0 reaches a person from anywhere in the conversation.
+  if (digits === "0") return xml(transferTwiml(lang, p.connecting));
+
+  // Spoken escape hatch, checked before the model gets a say.
+  if (speech && WANTS_HUMAN[lang].test(speech)) {
+    return xml(transferTwiml(lang, p.connecting));
+  }
 
   // Silence: reprompt once, then hand off to a human.
   if (!speech) {

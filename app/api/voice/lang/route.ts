@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server";
-import { xml, say, gatherTurn, PHRASES, VoiceLang } from "@/lib/voice-twiml";
+import { xml, say, gatherChoice, PHRASES, VoiceLang } from "@/lib/voice-twiml";
 
 export const runtime = "nodejs";
 
-/** Reads the language choice and opens the conversation in that language. */
+/** Reads the language choice, then asks who should take the call. */
 export async function POST(req: NextRequest) {
   let digits = "";
   let speech = "";
@@ -16,5 +16,5 @@ export async function POST(req: NextRequest) {
   const lang: VoiceLang =
     digits === "2" || /espa|spanish/.test(speech) ? "es" : "en";
 
-  return xml(gatherTurn(lang, say(lang, PHRASES[lang].firstGather)));
+  return xml(gatherChoice(lang, say(lang, PHRASES[lang].menu)));
 }

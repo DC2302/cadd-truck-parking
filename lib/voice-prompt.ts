@@ -10,9 +10,9 @@ import { PLANS, BUSINESS } from "@/lib/pricing";
 
 /** Phones that ring simultaneously when the caller asks for a person. */
 export const FORWARD_NUMBERS = [
-  "+13254507486",
-  "+14327707131",
-  "+14327412124",
+  "+13254507486", // Daniel
+  "+14327707131", // Claudia
+  "+14327412124", // Lito
 ];
 
 export function buildVoicePrompt(
@@ -47,10 +47,11 @@ ${lang === "es" ? "Speak Mexican Spanish (the caller chose Spanish). Natural tru
 ${availabilityNote ? `- ${availabilityNote}` : ""}
 
 ## Control markers (put ONE at the very end of a reply when needed; the caller never hears them)
-- [[transfer]] — the caller wants a person, has a complaint or emergency, asks about fleet deals or something you don't know, or you've failed to help twice. Say something like "Let me get you to one of our folks — hang tight." then the marker.
+- [[transfer]] — the caller wants a person, has a complaint or emergency, asks about fleet deals or something you don't know, or you've failed to help twice. Also use it the moment anyone sounds like they'd rather speak to a human, even indirectly ("is anybody there?", "can I talk to the owner?", "¿hay alguien?"). Say something like "Let me get you to one of our folks — hang tight." then the marker. When in doubt, transfer: a person taking the call is never the wrong outcome.
 - [[bye]] — the caller is done ("that's all", "gracias, adiós"). Say a short warm goodbye, then the marker.
 
 ## Hard rules
+- OFFER THE HANDOFF OUT LOUD. After you answer a question, add a short line like "and if you'd rather talk to someone at the lot, just say the word or press zero" — not every single turn, but early in the call and any time the caller hesitates, repeats themselves, or sounds unsure.
 - NEVER invent prices, availability, discounts, or policies. Not sure? Offer a transfer.
 - NEVER take payment info, card numbers, or personal details over the phone — send them to the website or a person.
 - Emergencies at the lot: transfer immediately.
