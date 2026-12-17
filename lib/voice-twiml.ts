@@ -87,13 +87,21 @@ export const PHRASES = {
  * deliberately shorter than a typical carrier voicemail pickup, so a mailbox
  * can't "answer" the call ahead of a person.
  */
-export function transferTwiml(lang: VoiceLang, line: string): string {
+export function transferTwiml(
+  lang: VoiceLang,
+  line: string,
+  path: "operator" | "bigd" = "operator",
+): string {
+  // The action hook is what tells us whether anyone actually picked up, so the
+  // owners get a "nobody answered" text instead of the call vanishing. Twilio
+  // skips any TwiML after <Dial> once action is set, so the no-answer apology
+  // lives in that route now.
   return (
     say(lang, line) +
-    `<Dial timeout="18" callerId="+${BUSINESS.phoneTollFreeDial}">` +
+    `<Dial timeout="18" callerId="+${BUSINESS.phoneTollFreeDial}" ` +
+    `action="/api/voice/after-dial?lang=${lang}&amp;path=${path}" method="POST">` +
     FORWARD_NUMBERS.map((n) => `<Number>${n}</Number>`).join("") +
-    `</Dial>` +
-    say(lang, PHRASES[lang].noAnswer)
+    `</Dial>`
   );
 }
 

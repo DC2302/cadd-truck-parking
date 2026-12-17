@@ -32,7 +32,41 @@ async function ensureTable() {
       messages JSONB NOT NULL DEFAULT '[]',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`;
+  await sql`
+    CREATE TABLE IF NOT EXISTS voice_alerts (
+      call_sid TEXT PRIMARY KEY,
+      alerted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`;
   ready = true;
+}
+
+const ALERT_FILE = process.env.VERCEL
+  ? path.join("/tmp", "voice-alerts.json")
+  : path.join(process.cwd(), "data", "voice-alerts.json");
+
+/**
+ * Claim the single alert for a call. Returns true only for the first caller,
+ * so the dial hook and the end-of-call hook can both fire without the owners
+ * getting the same call texted to them twice.
+ */
+export async function claimAlert(callSid: string): Promise<boolean> {
+  if (!callSid) return true;
+  if (useDb()) {
+    await ensureTable();
+    const sql = await dbSql();
+    const rows = await sql`INSERT INTO voice_alerts (call_sid) VALUES (${callSid})
+      ON CONFLICT (call_sid) DO NOTHING RETURNING call_sid`;
+    return rows.length > 0;
+  }
+  let data: Record<string, number> = {};
+  try {
+    data = JSON.parse(await fs.readFile(ALERT_FILE, "utf8"));
+  } catch {}
+  if (data[callSid]) return false;
+  data[callSid] = Date.now();
+  await fs.mkdir(path.dirname(ALERT_FILE), { recursive: true });
+  await fs.writeFile(ALERT_FILE, JSON.stringify(data));
+  return true;
 }
 
 export async function getVoiceSession(callSid: string): Promise<VoiceMsg[]> {
