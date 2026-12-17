@@ -79,6 +79,12 @@ export default async function AdminPage({
           Announcement
         </a>
         <a
+          href={`/admin/calls?key=${encodeURIComponent(key!)}`}
+          className="rounded-lg border-2 border-line px-5 py-3 text-sm font-bold uppercase tracking-widest text-ink hover:border-red hover:text-red"
+        >
+          Call Log
+        </a>
+        <a
           href={`/admin/roster?key=${encodeURIComponent(key!)}`}
           className="rounded-lg border-2 border-line px-5 py-3 text-sm font-bold uppercase tracking-widest text-ink hover:border-red hover:text-red"
         >

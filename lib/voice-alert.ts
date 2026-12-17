@@ -1,5 +1,5 @@
 import { FORWARD_NUMBERS } from "@/lib/voice-prompt";
-import { getVoiceSession } from "@/lib/voice-store";
+import { getVoiceSession, logCall } from "@/lib/voice-store";
 
 /**
  * "Who called" alerts for the phone agent.
@@ -53,26 +53,25 @@ const PATH_LINE: Record<CallPath, string> = {
 };
 
 /** What the caller actually wanted, pulled from their side of the transcript. */
-async function topic(callSid: string): Promise<string> {
+async function askedSummary(callSid: string): Promise<string> {
   try {
     const msgs = await getVoiceSession(callSid);
     const asked = msgs
       .filter((m) => m.role === "user")
       .map((m) => m.content.trim())
       .filter(Boolean);
-    if (!asked.length) return "";
-    return `\nThey asked: ${asked.slice(0, 3).join(" / ").slice(0, 300)}`;
+    return asked.slice(0, 3).join(" / ").slice(0, 300);
   } catch {
     return "";
   }
 }
 
-export async function buildAlertBody(a: CallAlert): Promise<string> {
+export function buildAlertBody(a: CallAlert, asked: string): string {
   return (
     `CADD call — ${centralTime()}\n` +
     `From ${prettyPhone(a.from)}${a.lang === "es" ? " (Spanish)" : ""}\n` +
     `${PATH_LINE[a.path]}. ${OUTCOME_LINE[a.outcome]}` +
-    (await topic(a.callSid))
+    (asked ? `\nThey asked: ${asked}` : "")
   );
 }
 
@@ -156,7 +155,19 @@ function missingConfig(): string[] {
 /** Fire the alert on every channel that's configured. Never throws. */
 export async function sendCallAlert(a: CallAlert): Promise<void> {
   try {
-    const body = await buildAlertBody(a);
+    const asked = await askedSummary(a.callSid);
+    const body = buildAlertBody(a, asked);
+
+    // Write the log first: the record is what survives, alerts are best-effort.
+    await logCall({
+      callSid: a.callSid,
+      from: a.from,
+      lang: a.lang,
+      path: a.path,
+      outcome: a.outcome,
+      asked,
+      at: new Date().toISOString(),
+    });
     const subject =
       a.outcome === "no-answer" || a.outcome === "abandoned"
         ? `Missed call — ${prettyPhone(a.from)}`

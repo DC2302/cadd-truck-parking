@@ -334,7 +334,7 @@ async function sendOwnerEmail(rec: AcceptanceRecord) {
     },
     body: JSON.stringify({
       from: "CADD Truck Parking <onboarding@resend.dev>",
-      to: [to],
+      to: to.split(",").map((e) => e.trim()).filter(Boolean),
       subject: `Signed T&C acceptance ${rec.id} — ${rec.name} (${rec.plan} ${rec.term}, ${rec.paymentMethod})`,
       text: [
         `New Terms & Conditions acceptance on file.`,

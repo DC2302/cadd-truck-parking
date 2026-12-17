@@ -33,6 +33,16 @@ async function ensureTable() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`;
   await sql`
+    CREATE TABLE IF NOT EXISTS voice_calls (
+      call_sid TEXT PRIMARY KEY,
+      from_number TEXT NOT NULL DEFAULT '',
+      lang TEXT NOT NULL DEFAULT 'en',
+      path TEXT NOT NULL DEFAULT '',
+      outcome TEXT NOT NULL DEFAULT '',
+      asked TEXT NOT NULL DEFAULT '',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`;
+  await sql`
     CREATE TABLE IF NOT EXISTS voice_alerts (
       call_sid TEXT PRIMARY KEY,
       alerted_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -104,4 +114,66 @@ export async function saveVoiceSession(
   data[callSid] = trimmed;
   await fs.mkdir(path.dirname(FILE_PATH), { recursive: true });
   await fs.writeFile(FILE_PATH, JSON.stringify(data));
+}
+
+export interface CallLogEntry {
+  callSid: string;
+  from: string;
+  lang: string;
+  path: string;
+  outcome: string;
+  asked: string;
+  at: string;
+}
+
+const CALLS_FILE = process.env.VERCEL
+  ? path.join("/tmp", "voice-calls.json")
+  : path.join(process.cwd(), "data", "voice-calls.json");
+
+/** Record a finished call. Never throws: logging must not break a call. */
+export async function logCall(e: CallLogEntry): Promise<void> {
+  try {
+    if (useDb()) {
+      await ensureTable();
+      const sql = await dbSql();
+      await sql`INSERT INTO voice_calls (call_sid, from_number, lang, path, outcome, asked)
+        VALUES (${e.callSid}, ${e.from}, ${e.lang}, ${e.path}, ${e.outcome}, ${e.asked})
+        ON CONFLICT (call_sid) DO UPDATE SET outcome = ${e.outcome}, asked = ${e.asked}`;
+      return;
+    }
+    let data: CallLogEntry[] = [];
+    try {
+      data = JSON.parse(await fs.readFile(CALLS_FILE, "utf8"));
+    } catch {}
+    data.unshift(e);
+    await fs.mkdir(path.dirname(CALLS_FILE), { recursive: true });
+    await fs.writeFile(CALLS_FILE, JSON.stringify(data.slice(0, 500)));
+  } catch (err) {
+    console.error("logCall failed", err);
+  }
+}
+
+/** Most recent calls first. */
+export async function listCalls(limit = 200): Promise<CallLogEntry[]> {
+  if (useDb()) {
+    await ensureTable();
+    const sql = await dbSql();
+    const rows = await sql`SELECT call_sid, from_number, lang, path, outcome, asked, created_at
+      FROM voice_calls ORDER BY created_at DESC LIMIT ${limit}`;
+    return rows.map((r: Record<string, unknown>) => ({
+      callSid: String(r.call_sid),
+      from: String(r.from_number ?? ""),
+      lang: String(r.lang ?? "en"),
+      path: String(r.path ?? ""),
+      outcome: String(r.outcome ?? ""),
+      asked: String(r.asked ?? ""),
+      at: new Date(String(r.created_at)).toISOString(),
+    }));
+  }
+  try {
+    const data = JSON.parse(await fs.readFile(CALLS_FILE, "utf8"));
+    return (data as CallLogEntry[]).slice(0, limit);
+  } catch {
+    return [];
+  }
 }
