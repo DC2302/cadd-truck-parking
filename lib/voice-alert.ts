@@ -141,6 +141,18 @@ async function sendEmail(body: string, subject: string): Promise<boolean> {
   }
 }
 
+/** Which channels can't run, and exactly what's missing, for the log. */
+function missingConfig(): string[] {
+  const miss: string[] = [];
+  if (!process.env.TWILIO_ACCOUNT_SID) miss.push("TWILIO_ACCOUNT_SID");
+  if (!process.env.TWILIO_AUTH_TOKEN) miss.push("TWILIO_AUTH_TOKEN");
+  if (!process.env.ALERT_SMS_FROM) miss.push("ALERT_SMS_FROM");
+  if (!process.env.RESEND_API_KEY) miss.push("RESEND_API_KEY");
+  if (!process.env.ALERT_EMAIL && !process.env.OWNER_EMAIL)
+    miss.push("ALERT_EMAIL|OWNER_EMAIL");
+  return miss;
+}
+
 /** Fire the alert on every channel that's configured. Never throws. */
 export async function sendCallAlert(a: CallAlert): Promise<void> {
   try {
@@ -150,8 +162,14 @@ export async function sendCallAlert(a: CallAlert): Promise<void> {
         ? `Missed call — ${prettyPhone(a.from)}`
         : `Call — ${prettyPhone(a.from)}`;
     const [sms, email] = await Promise.all([sendSms(body), sendEmail(body, subject)]);
-    // Always leave a trace in the server log, even with no channel configured.
-    console.log(`voice-alert [sms:${sms} email:${email}] ${body.replace(/\n/g, " | ")}`);
+    // Always leave a trace in the server log, even with no channel configured,
+    // and name anything unset so the gap is obvious from the logs alone.
+    const miss = missingConfig();
+    console.log(
+      `voice-alert [sms:${sms} email:${email}` +
+        (miss.length ? ` missing:${miss.join(",")}` : "") +
+        `] ${body.replace(/\n/g, " | ")}`,
+    );
   } catch (e) {
     console.error("voice-alert failed", e);
   }
