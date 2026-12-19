@@ -1,5 +1,5 @@
 import { FORWARD_NUMBERS } from "@/lib/voice-prompt";
-import { mailFrom } from "@/lib/mail-from";
+import { mailFrom, replyTo } from "@/lib/mail-from";
 import { getVoiceSession, logCall } from "@/lib/voice-store";
 
 /**
@@ -128,6 +128,7 @@ async function sendEmail(body: string, subject: string): Promise<boolean> {
       },
       body: JSON.stringify({
         from: mailFrom(),
+        reply_to: replyTo(),
         to: to.split(",").map((e) => e.trim()),
         subject,
         text: body,

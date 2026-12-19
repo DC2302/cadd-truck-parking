@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { mailFrom } from "@/lib/mail-from";
+import { mailFrom, replyTo } from "@/lib/mail-from";
 import { getPlan, getPrice, TERMS_LIST } from "@/lib/pricing";
 import { TERMS_VERSION } from "@/lib/terms";
 import { createPaymentLink, squareConfigured } from "@/lib/square";
@@ -314,6 +314,7 @@ async function sendCustomerEmail(rec: AcceptanceRecord) {
     },
     body: JSON.stringify({
       from: mailFrom(),
+        reply_to: replyTo(),
       to: [rec.email],
       subject: es
         ? `Reservación ${rec.id} — CADD Truck Parking`
@@ -335,6 +336,7 @@ async function sendOwnerEmail(rec: AcceptanceRecord) {
     },
     body: JSON.stringify({
       from: mailFrom(),
+        reply_to: replyTo(),
       to: to.split(",").map((e) => e.trim()).filter(Boolean),
       subject: `Signed T&C acceptance ${rec.id} — ${rec.name} (${rec.plan} ${rec.term}, ${rec.paymentMethod})`,
       text: [

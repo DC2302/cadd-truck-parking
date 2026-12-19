@@ -1,5 +1,5 @@
 import type { AcceptanceRecord } from "@/lib/store";
-import { mailFrom } from "@/lib/mail-from";
+import { mailFrom, replyTo } from "@/lib/mail-from";
 import { markWelcomeSent } from "@/lib/welcome-store";
 import {
   packetMissing,
@@ -37,6 +37,7 @@ async function viaEmail(rec: AcceptanceRecord): Promise<string> {
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: mailFrom(),
+        reply_to: replyTo(),
         to: [rec.email],
         subject: welcomeSubject(rec),
         html: welcomeHtml(rec),
