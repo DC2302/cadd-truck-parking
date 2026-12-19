@@ -1,4 +1,6 @@
 import { listAcceptances } from "@/lib/store";
+import { welcomeSentMap } from "@/lib/welcome-store";
+import WelcomeButton from "@/components/WelcomeButton";
 import { formatUSD } from "@/lib/pricing";
 
 import { isAdminKey } from "@/lib/admin-auth";
@@ -54,6 +56,7 @@ export default async function AdminPage({
   }
 
   const records = await listAcceptances();
+  const welcomed = await welcomeSentMap();
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
@@ -123,12 +126,13 @@ export default async function AdminPage({
               <th className="px-4 py-3">Space</th>
               <th className="px-4 py-3">Lang</th>
               <th className="px-4 py-3">Terms ver.</th>
+              <th className="px-4 py-3">Arrival packet</th>
             </tr>
           </thead>
           <tbody>
             {records.length === 0 && (
               <tr>
-                <td colSpan={11} className="px-4 py-10 text-center text-muted">
+                <td colSpan={12} className="px-4 py-10 text-center text-muted">
                   No records yet. They'll appear here the moment someone
                   accepts the terms on /book.
                 </td>
@@ -180,6 +184,14 @@ export default async function AdminPage({
                   style={{ fontFamily: "var(--font-mono)" }}
                 >
                   {r.termsVersion}
+                </td>
+                <td className="px-4 py-3">
+                  <WelcomeButton
+                    code={r.id}
+                    adminKey={key!}
+                    sentAt={welcomed[r.id]}
+                    hasEmail={!!r.email}
+                  />
                 </td>
               </tr>
             ))}
