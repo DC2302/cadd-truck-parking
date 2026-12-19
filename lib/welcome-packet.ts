@@ -9,6 +9,9 @@ import type { AcceptanceRecord } from "@/lib/store";
  */
 
 const MAPS = "https://maps.google.com/?q=4500+East+County+Road+130,+Midland,+TX+79706";
+// Coordinates, not the address: half the characters in a text message, and it
+// drops the pin on the yard instead of letting Google guess at a county road.
+const MAPS_PIN = "https://maps.google.com/?q=31.959558,-101.989633";
 const ADDRESS = "4500 East County Road 130, Midland, TX 79706";
 const PAYRANGE_APP = "https://payrange.com/consumers/payrange-app/";
 const PAYRANGE_PLAY =
@@ -202,6 +205,34 @@ export function welcomeHtml(rec: AcceptanceRecord): string {
     </p>
   </td></tr>
 </table></body></html>`;
+}
+
+/** The same packet squeezed into a text message. Runs a few segments; that is
+ *  fine, and drivers read a text far sooner than an email. */
+export function welcomeSms(rec: AcceptanceRecord): string {
+  const c = packetConfig();
+  const es = rec.lang === "es";
+  const L: string[] = [];
+
+  L.push(
+    es
+      ? `CADD Truck Parking — todo listo${rec.space ? `, espacio ${rec.space}` : ""}. ¡Gracias por su preferencia!`
+      : `CADD Truck Parking — you're all set${rec.space ? `, space ${rec.space}` : ""}. Thanks for your business!`,
+  );
+  if (c.gateCode) L.push(es ? `Portón: ${c.gateCode}` : `Gate code: ${c.gateCode}`);
+  L.push(`${ADDRESS} ${MAPS_PIN}`);
+  L.push(
+    es
+      ? `Lavandería y regaderas con la app PayRange: ${PAYRANGE_APP}`
+      : `Laundry & showers use the PayRange app: ${PAYRANGE_APP}`,
+  );
+  if (c.wifiPassword) {
+    L.push(es ? `WiFi "${c.wifiSsid}" / ${c.wifiPassword}` : `WiFi "${c.wifiSsid}" / ${c.wifiPassword}`);
+  }
+  if (c.cell) {
+    L.push(es ? `¿Preguntas? Llame o escriba a Daniel: ${c.cell}` : `Questions? Call or text Daniel: ${c.cell}`);
+  }
+  return L.join("\n");
 }
 
 export function welcomeText(rec: AcceptanceRecord): string {
