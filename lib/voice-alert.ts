@@ -1,4 +1,5 @@
 import { FORWARD_NUMBERS } from "@/lib/voice-prompt";
+import { mailFrom } from "@/lib/mail-from";
 import { getVoiceSession, logCall } from "@/lib/voice-store";
 
 /**
@@ -126,7 +127,7 @@ async function sendEmail(body: string, subject: string): Promise<boolean> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "CADD Truck Parking <onboarding@resend.dev>",
+        from: mailFrom(),
         to: to.split(",").map((e) => e.trim()),
         subject,
         text: body,

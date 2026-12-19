@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminKey } from "@/lib/admin-auth";
 import { listAcceptances } from "@/lib/store";
+import { mailFrom } from "@/lib/mail-from";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +29,8 @@ export async function GET(req: NextRequest) {
     process.env.ALERT_SMS_FROM
   );
 
+  const sandbox = mailFrom().includes("resend.dev");
+
   const body: Record<string, unknown> = {
     storage: {
       backend: durable ? "neon" : "ephemeral-tmp-file",
@@ -37,6 +40,12 @@ export async function GET(req: NextRequest) {
         : "DATABASE_URL is not set. Reservations are being written to /tmp, which is wiped on every deployment and is not shared between instances. Bookings are being LOST, not just un-emailed.",
     },
     notifications: {
+      // "on" only means the key exists. Resend still refuses every recipient
+      // except the account owner while the sender is the shared sandbox.
+      sendingAs: mailFrom(),
+      senderWarning: sandbox
+        ? "Sending as Resend's shared sandbox address, so Resend will REJECT (403) any recipient except the Resend account owner. Customers will not get booking confirmations. Verify caddtruckparking.com at resend.com/domains, then set MAIL_FROM to an address on it."
+        : null,
       customerBookingEmail: resend ? "on" : "OFF (RESEND_API_KEY not set)",
       ownerBookingEmail:
         resend && ownerEmail
